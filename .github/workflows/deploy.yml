@@ -1,0 +1,125 @@
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write # OIDC token for Azure and AWS
+
+concurrency:
+  group: deploy-main
+  cancel-in-progress: false
+
+env:
+  ARM_USE_OIDC: "true"
+  ARM_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+  ARM_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+  ARM_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+  AWS_REGION: ${{ vars.AWS_REGION || 'eu-north-1' }}
+  TF_IN_AUTOMATION: "true"
+
+jobs:
+  deploy:
+    name: Terraform apply + deploy app
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Azure login (OIDC)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: AWS login (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_wrapper: false
+
+      - name: terraform init
+        working-directory: infra/terraform
+        run: >-
+          terraform init -input=false
+          -backend-config="resource_group_name=${{ vars.TFSTATE_RG }}"
+          -backend-config="storage_account_name=${{ vars.TFSTATE_ACCOUNT }}"
+          -backend-config="container_name=tfstate"
+          -backend-config="key=photogallery.tfstate"
+          -backend-config="use_oidc=true"
+
+      - name: terraform apply
+        working-directory: infra/terraform
+        run: terraform apply -input=false -auto-approve -lock-timeout=5m
+
+      - name: Read Terraform outputs
+        id: tf
+        working-directory: infra/terraform
+        run: |
+          for name in resource_group_name acr_name acr_login_server container_app_name storage_account_name api_url frontend_url entra_client_id entra_tenant_id; do
+            echo "$name=$(terraform output -raw $name)" >> "$GITHUB_OUTPUT"
+          done
+
+      - name: Build and push API image to ACR
+        run: |
+          IMAGE="${{ steps.tf.outputs.acr_login_server }}/photogallery-api:${{ github.sha }}"
+          az acr login --name "${{ steps.tf.outputs.acr_name }}"
+          docker build -t "$IMAGE" app/api
+          docker push "$IMAGE"
+          echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
+
+      - name: Roll out API on Azure Container Apps
+        run: |
+          az config set extension.use_dynamic_install=yes_without_prompt
+          az containerapp update \
+            --name "${{ steps.tf.outputs.container_app_name }}" \
+            --resource-group "${{ steps.tf.outputs.resource_group_name }}" \
+            --image "$IMAGE" \
+            --output none
+
+      - name: Generate front-end config (no secrets)
+        run: |
+          cat > app/frontend/config.js <<EOF
+          window.APP_CONFIG = {
+            apiBaseUrl: "${{ steps.tf.outputs.api_url }}",
+            clientId: "${{ steps.tf.outputs.entra_client_id }}",
+            tenantId: "${{ steps.tf.outputs.entra_tenant_id }}",
+            gaMeasurementId: "${{ vars.GA_MEASUREMENT_ID }}",
+            version: "${{ github.sha }}"
+          };
+          EOF
+          cat app/frontend/config.js
+
+      - name: Upload front end to the static website
+        run: |
+          az storage blob upload-batch \
+            --account-name "${{ steps.tf.outputs.storage_account_name }}" \
+            --destination '$web' \
+            --source app/frontend \
+            --overwrite \
+            --auth-mode key \
+            --output none
+
+      - name: Smoke test
+        run: |
+          for i in $(seq 1 20); do
+            if curl -fsS "${{ steps.tf.outputs.api_url }}/api/health"; then echo; break; fi
+            echo "API not ready yet ($i/20)"; sleep 10
+          done
+          curl -fsS -o /dev/null "${{ steps.tf.outputs.frontend_url }}" && echo "Front end OK"
+
+      - name: Summary
+        run: |
+          {
+            echo "## Deployed :rocket:"
+            echo "- Front end: ${{ steps.tf.outputs.frontend_url }}"
+            echo "- API: ${{ steps.tf.outputs.api_url }}/api/health"
+            echo "- Image: \`$IMAGE\`"
+          } >> "$GITHUB_STEP_SUMMARY"

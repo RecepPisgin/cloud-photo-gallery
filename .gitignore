@@ -1,0 +1,22 @@
+# Terraform
+**/.terraform/*
+*.tfstate
+*.tfstate.*
+*.tfplan
+tfplan
+plan.txt
+crash.log
+infra/terraform/.build/
+
+# Front-end config is generated at deploy time
+app/frontend/config.js
+
+# Node
+node_modules/
+npm-debug.log*
+
+# Local env files (never commit secrets)
+.env
+.env.*
+*.pem
+*.key
