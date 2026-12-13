@@ -1,7 +1,7 @@
 # ☁️ Cloud Photo Gallery — a multi-cloud web app on Azure + AWS
 
 **Author:** Recep Pisgin (individual project)
-**Demo video (≤10 min):** `<ADD YOUTUBE UNLISTED LINK HERE>`
+**Demo video (≤10 min):** `[<ADD YOUTUBE UNLISTED LINK HERE>](https://youtu.be/7gIcsuhY4UQ)`
 **Live app (while deployed):** https://stweb4hms9d.z1.web.core.windows.net/  
 **API health:** https://ca-photogallery-api.kindsea-4c9f3b93.swedencentral.azurecontainerapps.io/api/health
 
