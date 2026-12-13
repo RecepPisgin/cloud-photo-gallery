@@ -9,6 +9,8 @@ set -euo pipefail
 
 GITHUB_REPO="${1:?Usage: $0 <github-owner>/<repo>}"
 ROLE_NAME="gh-actions-photogallery"
+GITHUB_OWNER="${GITHUB_REPO%%/*}"
+GITHUB_NAME="${GITHUB_REPO##*/}"
 
 ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)
 PROVIDER_ARN="arn:aws:iam::${ACCOUNT_ID}:oidc-provider/token.actions.githubusercontent.com"
@@ -39,7 +41,12 @@ TRUST_POLICY=$(cat <<EOF
       "Action": "sts:AssumeRoleWithWebIdentity",
       "Condition": {
         "StringEquals": { "token.actions.githubusercontent.com:aud": "sts.amazonaws.com" },
-        "StringLike": { "token.actions.githubusercontent.com:sub": "repo:${GITHUB_REPO}:*" }
+        "StringLike": {
+          "token.actions.githubusercontent.com:sub": [
+            "repo:${GITHUB_REPO}:*",
+            "repo:${GITHUB_OWNER}@*/${GITHUB_NAME}@*:*"
+          ]
+        }
       }
     }
   ]
