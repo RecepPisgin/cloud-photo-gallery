@@ -79,6 +79,17 @@ add_federated_credential() {
 add_federated_credential "github-main" "repo:${GITHUB_REPO}:ref:refs/heads/main"
 add_federated_credential "github-pull-request" "repo:${GITHUB_REPO}:pull_request"
 
+# Newer GitHub repositories send an immutable, ID-based subject claim:
+#   repo:<owner>@<ownerId>/<repo>@<repoId>:ref:refs/heads/main
+GH_IDS=""
+if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then
+  GH_IDS=$(gh api "repos/${GITHUB_REPO}" --jq '"\(.owner.login)@\(.owner.id)/\(.name)@\(.id)"' 2>/dev/null || true)
+fi
+if [ -n "$GH_IDS" ]; then
+  add_federated_credential "gh-ids-main" "repo:${GH_IDS}:ref:refs/heads/main"
+  add_federated_credential "gh-ids-pr" "repo:${GH_IDS}:pull_request"
+fi
+
 echo
 echo "==> 4/5 Permissions for the GitHub Actions identity"
 echo "    waiting 30s for the new service principal to replicate..."
