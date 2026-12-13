@@ -2,7 +2,8 @@
 
 **Author:** Recep Pisgin (individual project)
 **Demo video (≤10 min):** `<ADD YOUTUBE UNLISTED LINK HERE>`
-**Live app (while deployed):** `<ADD FRONT-END URL HERE>`
+**Live app (while deployed):** https://stweb4hms9d.z1.web.core.windows.net/  
+**API health:** https://ca-photogallery-api.kindsea-4c9f3b93.swedencentral.azurecontainerapps.io/api/health
 
 A small photo gallery with a real purpose: you sign in with your Microsoft (Entra ID) account, upload photos to private cloud storage, and browse only your own photos. Every upload triggers a serverless function that processes it and updates the database.
 
@@ -147,10 +148,10 @@ Everything the application uses is created by Terraform (`infra/terraform`). The
 | Resource | Where | Why it is not in Terraform |
 |---|---|---|
 | Resource group `rg-tfstate` + storage account `sttfstate…` + container `tfstate` | Azure | Holds the Terraform remote state; it must exist before `terraform init` (chicken-and-egg) |
-| Entra app `gh-actions-photogallery` + service principal + 2 federated credentials | Azure / Entra ID | The identity GitHub Actions uses to run Terraform; it cannot create itself |
+| Entra app `gh-actions-photogallery` + service principal + federated credentials (main branch and pull requests, in both the classic `repo:owner/repo` and GitHub's newer ID-based `repo:owner@id/repo@id` subject formats) | Azure / Entra ID | The identity GitHub Actions uses to run Terraform; it cannot create itself |
 | Role assignments for that identity (Contributor, User Access Administrator) + Microsoft Graph `Application.ReadWrite.All` | Azure / Entra ID | Permissions the CI identity needs before its first run; Graph app roles need admin consent |
 | Resource provider registrations (Microsoft.App, …) | Azure | Subscription-level, one-time; Terraform is configured not to register providers |
-| IAM OIDC provider `token.actions.githubusercontent.com` + role `gh-actions-photogallery` | AWS | The identity GitHub Actions uses to run Terraform on AWS |
+| IAM OIDC provider `token.actions.githubusercontent.com` + role `gh-actions-photogallery` (trust policy limited to this repository's subject claims) | AWS | The identity GitHub Actions uses to run Terraform on AWS |
 | Budget alerts (USD 5) | Azure + AWS | Required before building anything |
 | GA4 property / web data stream | Google Analytics | Not an Azure/AWS resource |
 
