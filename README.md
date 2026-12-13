@@ -1,7 +1,7 @@
 # ☁️ Cloud Photo Gallery — a multi-cloud web app on Azure + AWS
 
 **Author:** Recep Pisgin (individual project)
-**Demo video (≤10 min):** https://youtu.be/7gIcsuhY4UQ)
+**Demo video (≤10 min):** https://youtu.be/7gIcsuhY4UQ
 **Live app (while deployed):** https://stweb4hms9d.z1.web.core.windows.net/  
 **API health:** https://ca-photogallery-api.kindsea-4c9f3b93.swedencentral.azurecontainerapps.io/api/health
 
@@ -173,7 +173,11 @@ All services are on free tiers / free grants or cost cents. Region: Azure Sweden
 | GitHub Actions | free for public repos | $0 |
 | **Total** | | **< $1** (budget alerts at $5 on each cloud; course limit $30) |
 
-**Actual cost screenshot:** `docs/cost-azure.png`, `docs/cost-aws.png` *(add after the demo)*
+**Actual cost screenshots:**
+
+![Azure cost](docs/cost-azure.png)
+
+![AWS cost](docs/cost-aws.png)
 
 Things deliberately avoided: NAT gateways, Kubernetes clusters, VMs, provisioned databases, Azure Front Door/CloudFront.
 
